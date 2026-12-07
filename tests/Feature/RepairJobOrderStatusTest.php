@@ -101,6 +101,89 @@ class RepairJobOrderStatusTest extends TestCase
         ]);
     }
 
+    public function test_completion_date_cannot_be_in_the_past(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $jobOrder = $this->createJobOrder();
+
+        $this->patch("/repair-job-orders/{$jobOrder->id}", [
+            'completion_date' => now()->subDay()->toDateString(),
+        ])->assertSessionHasErrors('completion_date');
+    }
+
+    public function test_completion_date_can_be_today_or_in_the_future(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $jobOrder = $this->createJobOrder();
+
+        $this->patch("/repair-job-orders/{$jobOrder->id}", [
+            'completion_date' => now()->toDateString(),
+        ])->assertRedirect('/repair-job-orders');
+
+        $this->patch("/repair-job-orders/{$jobOrder->id}", [
+            'completion_date' => now()->addWeek()->toDateString(),
+        ])->assertRedirect('/repair-job-orders');
+    }
+
+    public function test_parts_and_labor_cost_must_be_greater_than_zero(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $customer = Customer::create(['name' => 'Test Customer']);
+        $device = Device::create([
+            'customer_id' => $customer->id,
+            'brand' => 'Test',
+            'model' => 'Device',
+            'serial_number' => 'TEST-COST-001',
+        ]);
+        $technician = Technician::create(['name' => 'Test Technician']);
+
+        $payload = [
+            'customer_id' => $customer->id,
+            'device_id' => $device->id,
+            'technician_id' => $technician->id,
+            'job_order_number' => 'RO-TEST-COST-001',
+            'reported_issue' => 'Test issue',
+            'job_status' => 'Pending',
+        ];
+
+        $this->post('/repair-job-orders', [
+            ...$payload,
+            'parts_cost' => 0,
+            'labor_cost' => 0,
+        ])->assertSessionHasErrors(['parts_cost', 'labor_cost']);
+
+        $this->post('/repair-job-orders', [
+            ...$payload,
+            'job_order_number' => 'RO-TEST-COST-002',
+            'parts_cost' => 0.01,
+            'labor_cost' => 0.01,
+        ])->assertRedirect('/repair-job-orders');
+    }
+
+    public function test_parts_and_labor_cost_cannot_exceed_seven_digits(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $customer = Customer::create(['name' => 'Test Customer']);
+        $device = Device::create([
+            'customer_id' => $customer->id,
+            'brand' => 'Test',
+            'model' => 'Device',
+            'serial_number' => 'TEST-COST-LIMIT-001',
+        ]);
+        $technician = Technician::create(['name' => 'Test Technician']);
+
+        $this->post('/repair-job-orders', [
+            'customer_id' => $customer->id,
+            'device_id' => $device->id,
+            'technician_id' => $technician->id,
+            'job_order_number' => 'RO-TEST-COST-LIMIT',
+            'reported_issue' => 'Test issue',
+            'job_status' => 'Pending',
+            'parts_cost' => 10000000,
+            'labor_cost' => 10000000,
+        ])->assertSessionHasErrors(['parts_cost', 'labor_cost']);
+    }
+
     public function test_repair_job_cannot_be_created_as_completed(): void
     {
         $this->actingAs(User::factory()->create());

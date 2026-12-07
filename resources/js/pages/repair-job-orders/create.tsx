@@ -21,6 +21,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 export default function CreateRepairJobOrder({ customers, devices, technicians }: { customers: Customer[]; devices: Device[]; technicians: Technician[] }) {
     const [showCustomerWarning, setShowCustomerWarning] = useState(false);
+    const today = getLocalToday();
     const { data, setData, post, processing, errors } = useForm({
         customer_id: '',
         device_id: '',
@@ -29,8 +30,8 @@ export default function CreateRepairJobOrder({ customers, devices, technicians }
         reported_issue: '',
         resolution_notes: '',
         job_status: 'Pending',
-        parts_cost: '0',
-        labor_cost: '0',
+        parts_cost: '',
+        labor_cost: '',
         completion_date: '',
     });
 
@@ -146,7 +147,7 @@ export default function CreateRepairJobOrder({ customers, devices, technicians }
                                         No technician specializes in {selectedDevice?.device_type}. Add a technician with a matching specialty.
                                     </p>
                                 )}
-                                <Field label="Completion date" id="completion_date" type="date" value={data.completion_date} error={errors.completion_date} onChange={(value) => setData('completion_date', value)} />
+                                <Field label="Completion date" id="completion_date" type="date" value={data.completion_date} error={errors.completion_date} onChange={(value) => setData('completion_date', value)} min={today} />
                                 <div className="grid gap-2 sm:col-span-2">
                                     <Label htmlFor="reported_issue">Reported issue</Label>
                                     <textarea id="reported_issue" required maxLength={2000} value={data.reported_issue} onChange={(event) => setData('reported_issue', event.target.value)} placeholder="Describe the issue reported by the customer..." className="min-h-28 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
@@ -157,8 +158,8 @@ export default function CreateRepairJobOrder({ customers, devices, technicians }
                                     <textarea id="resolution_notes" maxLength={2000} value={data.resolution_notes} onChange={(event) => setData('resolution_notes', event.target.value)} placeholder="Add findings or repair notes. Required before marking as completed." className="min-h-24 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring" />
                                     <InputError message={errors.resolution_notes} />
                                 </div>
-                                <Field label="Parts cost" id="parts_cost" type="number" value={data.parts_cost} error={errors.parts_cost} onChange={(value) => setData('parts_cost', value)} required min="0" step="0.01" />
-                                <Field label="Labor cost" id="labor_cost" type="number" value={data.labor_cost} error={errors.labor_cost} onChange={(value) => setData('labor_cost', value)} required min="0" step="0.01" />
+                                <Field label="Parts cost" id="parts_cost" type="number" value={data.parts_cost} error={errors.parts_cost} onChange={(value) => setData('parts_cost', value)} required min="0.01" max="9999999" step="0.01" maxLength={7} />
+                                <Field label="Labor cost" id="labor_cost" type="number" value={data.labor_cost} error={errors.labor_cost} onChange={(value) => setData('labor_cost', value)} required min="0.01" max="9999999" step="0.01" maxLength={7} />
                                 <div className="flex gap-2 sm:col-span-2">
                                     <Button type="submit" disabled={processing || suitableTechnicians.length === 0}>
                                         {processing && <LoaderCircle className="animate-spin" />} Create repair job
@@ -221,12 +222,34 @@ function SelectField({
     );
 }
 
-function Field({ label, id, type = 'text', value, error, onChange, required, placeholder, min, step, maxLength }: { label: string; id: string; type?: string; value: string; error?: string; onChange: (value: string) => void; required?: boolean; placeholder?: string; min?: string; step?: string; maxLength?: number }) {
+function Field({ label, id, type = 'text', value, error, onChange, required, placeholder, min, max, step, maxLength }: { label: string; id: string; type?: string; value: string; error?: string; onChange: (value: string) => void; required?: boolean; placeholder?: string; min?: string; max?: string; step?: string; maxLength?: number }) {
     return (
         <div className="grid gap-2">
             <Label htmlFor={id}>{label}</Label>
-            <Input id={id} type={type} required={required} maxLength={maxLength} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} min={min} step={step} />
+            <Input
+                id={id}
+                type={type}
+                required={required}
+                maxLength={maxLength}
+                value={value}
+                onChange={(event) => {
+                    if (!maxLength || event.target.value.length <= maxLength) {
+                        onChange(event.target.value);
+                    }
+                }}
+                placeholder={placeholder}
+                min={min}
+                max={max}
+                step={step}
+            />
             <InputError message={error} />
         </div>
     );
+}
+
+function getLocalToday() {
+    const now = new Date();
+    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+
+    return localTime.toISOString().slice(0, 10);
 }

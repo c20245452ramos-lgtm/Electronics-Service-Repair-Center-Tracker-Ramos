@@ -34,9 +34,9 @@ class UpdateRepairJobOrderRequest extends FormRequest
             'reported_issue' => ['sometimes', 'string', 'max:2000'],
             'resolution_notes' => ['nullable', 'string', 'max:2000'],
             'job_status' => ['sometimes', 'string', 'in:Pending,Diagnosing,In Progress,Completed,Awaiting Parts,On Hold'],
-            'parts_cost' => ['sometimes', 'numeric', 'min:0'],
-            'labor_cost' => ['sometimes', 'numeric', 'min:0'],
-            'completion_date' => ['nullable', 'date'],
+            'parts_cost' => ['sometimes', 'numeric', 'min:0.01', 'max:9999999'],
+            'labor_cost' => ['sometimes', 'numeric', 'min:0.01', 'max:9999999'],
+            'completion_date' => ['nullable', 'date', 'after_or_equal:today'],
             'payments' => ['nullable', 'array'],
             'payments.*.amount' => ['nullable', 'numeric', 'min:0'],
             'payments.*.payment_method' => ['nullable', 'string', 'max:50'],
@@ -92,6 +92,11 @@ class UpdateRepairJobOrderRequest extends FormRequest
     {
         return [
             'job_order_number.max' => 'The job order number may not be longer than 20 characters.',
+            'completion_date.after_or_equal' => 'The completion date cannot be in the past.',
+            'parts_cost.min' => 'The parts cost must be greater than zero.',
+            'parts_cost.max' => 'The parts cost cannot exceed 7 digits.',
+            'labor_cost.min' => 'The labor cost must be greater than zero.',
+            'labor_cost.max' => 'The labor cost cannot exceed 7 digits.',
         ];
     }
 }
